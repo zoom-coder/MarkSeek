@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-MarkSeek — DeepSeek 历史会话导出 → Obsidian Markdown 转换工具
+MarkSeek v1.0.0 — DeepSeek 历史会话导出 → Obsidian Markdown 转换工具
 
 功能：
   1. 加载 DeepSeek 导出的 JSON 历史会话文件（支持自动修复截断）
@@ -10,6 +10,8 @@ MarkSeek — DeepSeek 历史会话导出 → Obsidian Markdown 转换工具
 
 依赖：Python 3.8+ 标准库（tkinter, json, pathlib, threading, dataclasses）
 """
+
+__version__ = '1.0.0'
 
 import json
 import re
@@ -277,7 +279,7 @@ def safe_filename(conv: Conversation) -> str:
 class MarkSeekApp:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title('MarkSeek — DeepSeek → Obsidian 会话转换器')
+        self.root.title('MarkSeek v1.0.0 — DeepSeek → Obsidian 会话转换器')
         self.root.geometry('920x620')
         self.root.minsize(700, 500)
         self.root.configure(bg=STYLE['root_bg'])
@@ -776,7 +778,7 @@ class MarkSeekApp:
     def _show_about(self):
         messagebox.showinfo(
             '关于 MarkSeek',
-            'MarkSeek v1.0\n\n'
+            'MarkSeek v1.0.0\n\n'
             'DeepSeek 历史会话 → Obsidian Markdown 转换器\n\n'
             '将 DeepSeek 导出的 JSON 会话文件\n'
             '转换为 Obsidian 兼容的 Markdown 笔记。\n\n'
