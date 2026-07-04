@@ -484,7 +484,69 @@ class MarkSeekApp:
                  anchor=tk.W, font=STYLE['font'],
                  bg=STYLE['status_bg']).pack(fill=tk.X, side=tk.BOTTOM, ipady=2)
 
+        self._enable_drag_drop()
+
+    # ── 拖放 ──
+
+    def _enable_drag_drop(self):
+        import ctypes, os
+        from ctypes import wintypes
+
+        WM_DROPFILES = 0x0233
+
+        def _wnd_proc(hwnd, msg, wparam, lparam):
+            if msg == WM_DROPFILES:
+                buf = ctypes.create_unicode_buffer(260)
+                ctypes.windll.shell32.DragQueryFileW(wparam, 0, buf, 260)
+                path = buf.value
+                ctypes.windll.shell32.DragFinish(wparam)
+                self.root.after(0, self._handle_drop, path)
+                return 0
+            return ctypes.windll.user32.CallWindowProcW(
+                self._orig_wndproc, hwnd, msg, wparam, lparam
+            )
+
+        WNDPROC = ctypes.WINFUNCTYPE(ctypes.c_long, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+        self._drop_func = WNDPROC(_wnd_proc)
+
+        hwnd = ctypes.windll.user32.GetParent(self.root.winfo_id())
+        ctypes.windll.shell32.DragAcceptFiles(hwnd, True)
+
+        SetWindowLongPtr = ctypes.windll.user32.SetWindowLongPtrW
+        SetWindowLongPtr.restype = ctypes.c_void_p
+        SetWindowLongPtr.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_void_p]
+        self._orig_wndproc = SetWindowLongPtr(
+            hwnd, -4, ctypes.cast(self._drop_func, ctypes.c_void_p).value
+        )
+
+        CallWindowProcW = ctypes.windll.user32.CallWindowProcW
+        CallWindowProcW.restype = ctypes.c_long
+        CallWindowProcW.argtypes = [ctypes.c_void_p, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+
+    def _handle_drop(self, path):
+        import os
+        if os.path.isdir(path):
+            self.output_dir.set(path)
+            self.btn_open.config(state='normal')
+            self.status_text.set(f'已设置输出目录: {path}')
+        elif path.lower().endswith('.json'):
+            if self._processing:
+                return
+            self._set_processing(True)
+            self.status_text.set('正在加载...')
+            self._do_load_file(path)
+
+    def _do_load_file(self, path):
+        def task():
+            try:
+                convs = parse_deepseek_json(path)
+                self.root.after(0, self._on_data_loaded, path, convs)
+            except Exception as e:
+                self.root.after(0, self._show_error, str(e))
+        threading.Thread(target=task, daemon=True).start()
+
     # ── 事件 ──
+
     def _on_load_file(self):
         if self._processing:
             return
@@ -496,15 +558,7 @@ class MarkSeekApp:
             return
         self._set_processing(True)
         self.status_text.set('正在加载...')
-
-        def task():
-            try:
-                convs = parse_deepseek_json(path)
-                self.root.after(0, self._on_data_loaded, path, convs)
-            except Exception as e:
-                self.root.after(0, self._show_error, str(e))
-
-        threading.Thread(target=task, daemon=True).start()
+        self._do_load_file(path)
 
     def _on_data_loaded(self, path: str, convs: List[Conversation]):
         self.input_file.set(path)
