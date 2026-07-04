@@ -493,20 +493,27 @@ class MarkSeekApp:
         from ctypes import wintypes
 
         WM_DROPFILES = 0x0233
+        HDROP = ctypes.c_void_p
+
+        DragQueryFileW = ctypes.windll.shell32.DragQueryFileW
+        DragQueryFileW.argtypes = [HDROP, wintypes.UINT, ctypes.c_wchar_p, wintypes.UINT]
+        DragQueryFileW.restype = wintypes.UINT
+        DragFinish = ctypes.windll.shell32.DragFinish
+        DragFinish.argtypes = [HDROP]
 
         def _wnd_proc(hwnd, msg, wparam, lparam):
             if msg == WM_DROPFILES:
+                hdrop = ctypes.cast(wparam, HDROP)
                 buf = ctypes.create_unicode_buffer(260)
-                ctypes.windll.shell32.DragQueryFileW(wparam, 0, buf, 260)
-                path = buf.value
-                ctypes.windll.shell32.DragFinish(wparam)
-                self.root.after(0, self._handle_drop, path)
+                DragQueryFileW(hdrop, 0, buf, 260)
+                DragFinish(hdrop)
+                self.root.after(0, self._handle_drop, buf.value)
                 return 0
             return ctypes.windll.user32.CallWindowProcW(
                 self._orig_wndproc, hwnd, msg, wparam, lparam
             )
 
-        WNDPROC = ctypes.WINFUNCTYPE(ctypes.c_long, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+        WNDPROC = ctypes.WINFUNCTYPE(ctypes.c_long, wintypes.HWND, wintypes.UINT, HDROP, wintypes.LPARAM)
         self._drop_func = WNDPROC(_wnd_proc)
 
         hwnd = ctypes.windll.user32.GetParent(self.root.winfo_id())
@@ -521,7 +528,7 @@ class MarkSeekApp:
 
         CallWindowProcW = ctypes.windll.user32.CallWindowProcW
         CallWindowProcW.restype = ctypes.c_long
-        CallWindowProcW.argtypes = [ctypes.c_void_p, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+        CallWindowProcW.argtypes = [ctypes.c_void_p, wintypes.HWND, wintypes.UINT, HDROP, wintypes.LPARAM]
 
     def _handle_drop(self, path):
         import os
